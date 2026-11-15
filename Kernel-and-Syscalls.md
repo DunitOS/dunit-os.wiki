@@ -139,3 +139,4 @@ Negative return values from system calls correspond to standard POSIX-compatible
 | `-28` | `ENOSPC` | No space left on device |
 | `-38` | `ENOSYS` | Function not implemented |
 | `-95` | `EOPNOTSUPP` | Operation not supported on socket/device |
+

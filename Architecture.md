@@ -8,43 +8,40 @@ This article provides an in-depth technical overview of the architecture of **Du
 
 Dunit OS follows a modular microkernel-inspired design. System responsibilities are divided into strict layers with explicit hardware and software boundaries:
 
-```text
-+-------------------------------------------------------------------------+
-|                        Userspace Applications                           |
-|       Terminal, GUI Tools, Editors, Games (C/C++ & Rust ELFs)           |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v (Syscall ABI: RAX=Syscall, RDI..R9=Args)
-+-------------------------------------------------------------------------+
-|                  Desktop Environment & System Servers                   |
-|     - DWM v2: Compositing window manager (DSS styling, Lua hooks)       |
-|     - gui_server: Window transport, event multiplexing, UI kit          |
-|     - VFS Service: MemFS root, Initrd unpacker, DunitFS v2 driver       |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                       Dunit Kernel (Rust `no_std`)                      |
-|     - Memory Management: PMM (Bitmap), VMM (PML4), Kernel Heap          |
-|     - Process & Thread Subsystems: PCB, TCB, Address Spaces, FDs        |
-|     - Scheduler: Preemptive Round-Robin, Timer IRQ, FPU/SSE (FXSAVE)    |
-|     - IPC Subsystem: Per-PID byte message queues, Shared Memory Objects |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v (Direct C ABI function calls)
-+-------------------------------------------------------------------------+
-|                  Hardware Abstraction Layer (HAL - C/NASM)              |
-|     - GDT & TSS: User/Kernel Segment Selectors                          |
-|     - IDT: 256 Interrupt Gates, Exception Traps, PIC Remapping         |
-|     - Low-level Syscall Entry Trampoline (`hal/src/syscall.asm`)        |
-|     - Device Drivers: 8042 PS/2 Keyboard/Mouse, Bochs VBE, AHCI, e1000  |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v (Limine Boot Protocol)
-+-------------------------------------------------------------------------+
-|                           Limine Bootloader                             |
-|          UEFI / BIOS Boot, HHDM Setup, Framebuffer Handover             |
-+-------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph Layer5 ["Userspace Applications"]
+        Apps["Terminal, GUI Tools, Editors, Games (C/C++ & Rust ELFs)"]
+    end
+
+    subgraph Layer4 ["Desktop Environment & System Servers"]
+        DWM["DWM v2: Compositing window manager (DSS styling, Lua hooks)"]
+        GUI["gui_server: Window transport, event multiplexing, UI kit"]
+        VFS["VFS Service: MemFS root, Initrd unpacker, DunitFS v2 driver"]
+    end
+
+    subgraph Layer3 ["Dunit Kernel (Rust no_std)"]
+        Mem["Memory Management: PMM (Bitmap), VMM (PML4), Kernel Heap"]
+        Proc["Process & Thread Subsystems: PCB, TCB, Address Spaces, FDs"]
+        Sched["Scheduler: Preemptive Round-Robin, Timer IRQ, FPU/SSE (FXSAVE)"]
+        IPC["IPC Subsystem: Per-PID byte message queues, Shared Memory Objects"]
+    end
+
+    subgraph Layer2 ["Hardware Abstraction Layer (HAL - C/NASM)"]
+        GDT["GDT & TSS: User/Kernel Segment Selectors"]
+        IDT["IDT: 256 Interrupt Gates, Exception Traps, PIC Remapping"]
+        SyscallEntry["Low-level Syscall Entry Trampoline (hal/src/syscall.asm)"]
+        HALDrv["Device Drivers: 8042 PS/2, Bochs VBE, AHCI, e1000"]
+    end
+
+    subgraph Layer1 ["Bootloader (Limine v5)"]
+        Limine["UEFI / BIOS Boot, HHDM Setup, Framebuffer Handover"]
+    end
+
+    Layer5 -->|"Syscall ABI (RAX=Syscall, RDI..R9=Args)"| Layer4
+    Layer4 --> Layer3
+    Layer3 -->|"Direct C ABI Function Calls"| Layer2
+    Layer2 -->|"Limine Boot Protocol"| Layer1
 ```
 
 ---
@@ -200,3 +197,4 @@ For high-bandwidth bulk data transfer (e.g. video frames, audio buffers, window 
 * `shared_vm_map(obj_id, addr, prot)` maps the shared physical frames into the virtual address space of the calling process.
 * Multiple processes mapping the same object handle share identical physical frames without data copying.
 * `shared_vm_close(obj_id)` decrements the reference count and deallocates frames when all mappings are released.
+

@@ -95,3 +95,4 @@ During the porting of Doom, Quake, Minecraft C Edition, and Tracker, several rec
 | **Lite XL** | `lite-xl` | Lightweight, highly responsive text and code editor powered by an embedded Lua scripting engine. |
 | **Video Player** | Custom | Reads raw frame streams and blits video frames synchronized with audio clocks. |
 | **Tracker** | `pocketmod` | 4-channel Amiga ProTracker music player with real-time oscilloscopes, pattern matrix visualization, and sample displays. |
+

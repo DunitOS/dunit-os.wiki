@@ -146,3 +146,4 @@ The installer:
 1. Creates a standard GPT partition table with an EFI System Partition (ESP) and a Dunit system partition.
 2. Formats the system partition and deploys system files, applications, and assets.
 3. Installs Limine BIOS and UEFI boot stages to the disk header for native hardware booting.
+

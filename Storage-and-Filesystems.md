@@ -8,26 +8,27 @@ This article documents the Virtual File System (VFS), ramdisk packaging (Initrd)
 
 The VFS (`kernel/src/fs/vfs.rs`) provides a unified, POSIX-compatible filesystem abstraction:
 
-```text
-+-------------------------------------------------------------------------+
-|                              Userspace                                  |
-|            fopen() / fread() / open() / read() / readdir()              |
-+------------------------------------+------------------------------------+
-                                     |
-                                     v (Syscalls: 3=read, 4=write, 5=open, 6=close)
-+-------------------------------------------------------------------------+
-|                        VFS Layer (kernel/src/fs/)                       |
-|   - File Descriptor Table: Per-process array mapping FDs to Inodes      |
-|   - Standard Streams: FD 0 (stdin), FD 1 (stdout), FD 2 (stderr)        |
-|   - Path Resolution: Absolute & relative path parsing, CWD resolution   |
-|   - Mount Table: Routing paths to filesystem drivers                    |
-+------------------------------------+------------------------------------+
-                   |                                  |
-                   v                                  v
-+------------------------------------+ +----------------------------------+
-|           MemFS (Root /)           | |         DunitFS v2 (Disk)        |
-|  In-memory dynamic tree and files  | |  Superblock, Inodes, Extents     |
-+------------------------------------+ +----------------------------------+
+```mermaid
+flowchart TD
+    subgraph Userspace ["Userspace"]
+        UserCalls["fopen() · fread() · open() · read() · readdir()"]
+    end
+
+    subgraph VFS ["VFS Layer (kernel/src/fs/)"]
+        FDTable["File Descriptor Table: Per-process array mapping FDs to Inodes"]
+        StdStreams["Standard Streams: FD 0 (stdin), FD 1 (stdout), FD 2 (stderr)"]
+        PathRes["Path Resolution: Absolute & relative path parsing, CWD resolution"]
+        MountTable["Mount Table: Routing paths to filesystem drivers"]
+    end
+
+    subgraph Backends ["Filesystem Implementations"]
+        MemFS["MemFS (Root /)<br/>In-memory dynamic tree and files"]
+        DunitFS["DunitFS v2 (Persistent Disk)<br/>Superblock, Inodes, Extents"]
+    end
+
+    Userspace -->|"Syscalls (3=read, 4=write, 5=open, 6=close)"| VFS
+    VFS --> MemFS
+    VFS --> DunitFS
 ```
 
 ### Standard File Descriptors
@@ -67,11 +68,12 @@ For physical disk partitions and virtual drive images, Dunit OS implements **Dun
 
 ### On-Disk Layout
 
-```text
-+----------------+----------------+----------------+----------------+-----------------+
-|   Superblock   |  Block Bitmap  |  Inode Bitmap  |  Inode Table   |   Data Extents  |
-|    Block 0     |    Block 1     |    Block 2     |  Blocks 3..64  |  Blocks 65..End |
-+----------------+----------------+----------------+----------------+-----------------+
+```mermaid
+flowchart LR
+    Superblock["Superblock<br/>(Block 0)"] --> BlockBitmap["Block Bitmap<br/>(Block 1)"]
+    BlockBitmap --> InodeBitmap["Inode Bitmap<br/>(Block 2)"]
+    InodeBitmap --> InodeTable["Inode Table<br/>(Blocks 3..64)"]
+    InodeTable --> DataExtents["Data Extents<br/>(Blocks 65..End)"]
 ```
 
 * **Superblock**: Stores filesystem magic bytes (`0x44554E49` / "DUNI"), total block count, free block count, inode count, and block size (typically 4096 bytes).
@@ -84,3 +86,4 @@ Dunit OS provides an automated consistency checker (`tools/m5_fsck.py` / `tools/
 * Inode link counts.
 * Bitmap allocation parity against referenced data blocks.
 * Directory entry reachability and avoidance of circular references.
+

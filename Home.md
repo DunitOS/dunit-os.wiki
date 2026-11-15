@@ -43,30 +43,55 @@ The design and evolution of Dunit OS adhere to four fundamental principles:
 
 ## Architectural Snapshot
 
-```text
-+--------------------------------------------------------------------------+
-|                        Userspace Applications                            |
-|  Doom · Quake · Minecraft C Edition · GrafX2 · Lite XL · Tracker · Calc  |
-+------------------------------------+-------------------------------------+
-|         Rust Native Apps           |           C / C++ Apps              |
-|        (libdunit + dunit)          |       (dunit-musl + dunit-cc)       |
-+------------------------------------+-------------------------------------+
-|                  Desktop Environment & System Services                   |
-|       DWM v2 Compositor (DSS/Lua) · gui_server · VFS · Initrd · DevFS    |
-+--------------------------------------------------------------------------+
-|                         Dunit System Call ABI                            |
-|             x86_64 `syscall` instruction · Syscalls 0..40                |
-+--------------------------------------------------------------------------+
-|                    Dunit OS Kernel (Rust `no_std`)                       |
-|   PMM · VMM (PML4) · Heap · Preemptive Scheduler (SSE/FPU) · IPC Queues  |
-+--------------------------------------------------------------------------+
-|                   Hardware Abstraction Layer (HAL)                       |
-|        GDT · IDT · Interrupt Handlers · Syscall Stubs · PS/2 · AHCI      |
-+--------------------------------------------------------------------------+
-|                        Bootloader (Limine v5)                            |
-|      BIOS / UEFI Handoff · Higher-Half Direct Map (HHDM) · Framebuffer   |
-+--------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph Userspace ["Userspace Applications"]
+        direction LR
+        Apps["Doom · Quake · Minecraft (MCED) · GrafX2 · Lite XL · Tracker · Calc"]
+    end
+
+    subgraph Toolchains ["Userspace Runtimes & Toolchains"]
+        direction LR
+        RustSDK["Rust Native Apps<br/>(libdunit + dunit crate)"]
+        CSDK["C / C++ Apps<br/>(dunit-musl + dunit-cc)"]
+    end
+
+    subgraph Services ["Desktop Environment & System Services"]
+        direction LR
+        DWM["DWM v2 Compositor<br/>(DSS Styling · Lua 5.4)"]
+        GUIServer["gui_server<br/>(Window Transport · Component UI)"]
+        VFSSvc["VFS & Filesystems<br/>(MemFS · Initrd · DunitFS v2)"]
+    end
+
+    subgraph ABI ["Dunit System Call ABI"]
+        SyscallABI["x86_64 syscall / IRETQ<br/>Syscalls 0..40 (Registers: RAX, RDI, RSI, RDX, R10, R8, R9)"]
+    end
+
+    subgraph Kernel ["Dunit OS Kernel (Rust no_std)"]
+        direction LR
+        Mem["Memory Management<br/>(PMM Bitmap · VMM PML4 · Heap)"]
+        Sched["Preemptive Scheduler<br/>(Round-Robin · Timer IRQ · FXSAVE SSE/FPU)"]
+        IPC["Inter-Process Communication<br/>(Byte Queues · Shared Memory)"]
+    end
+
+    subgraph HAL ["Hardware Abstraction Layer (HAL - C / NASM)"]
+        direction LR
+        CPU["GDT · IDT · TSS · Exceptions"]
+        Drivers["PS/2 Keyboard & Mouse · Bochs VBE · AHCI DMA · e1000"]
+    end
+
+    subgraph Boot ["Bootloader Layer"]
+        Limine["Limine v5 Bootloader<br/>(BIOS / UEFI Handoff · HHDM · Linear Framebuffer)"]
+    end
+
+    Userspace --> Toolchains
+    Toolchains --> Services
+    Services --> ABI
+    ABI --> Kernel
+    Kernel --> HAL
+    HAL --> Boot
 ```
+
 
 ---
 

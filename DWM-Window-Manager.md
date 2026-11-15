@@ -6,25 +6,25 @@
 
 ## 1. Architectural Overview
 
-```text
-+-------------------------------------------------------------------------+
-|                              Client Windows                             |
-|          Terminal, Files, Calculator, GrafX2, Doom, Quake, etc.         |
-+------------------------------------+------------------------------------+
-                                     |
-                                     v (Damage regions & configure events)
-+-------------------------------------------------------------------------+
-|                       DWM v2 Userspace Compositor                       |
-|   - Scene Graph: Panels, Windows, Popups, Menus, Desktop Background     |
-|   - Damage Tracker: Composes only dirty rectangles (partial frame sync) |
-|   - Styling Engine: DSS parser (colors, margins, borders, radiuses)     |
-|   - Lua SDK: Event hooks (`window::minimized`), animation curves        |
-+-------------------------------------------------------------------------+
-                                     |
-                                     v (Linear Framebuffer & PS/2 Input)
-+-------------------------------------------------------------------------+
-|                              Dunit Kernel                               |
-+-------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph Clients ["Client Windows"]
+        WinApps["Terminal · Files · Calculator · GrafX2 · Doom · Quake"]
+    end
+
+    subgraph DWM ["DWM v2 Userspace Compositor"]
+        SceneGraph["Scene Graph: Panels, Windows, Popups, Menus, Desktop Background"]
+        DamageTracker["Damage Tracker: Composes only dirty rectangles (partial frame sync)"]
+        StylingEngine["Styling Engine: DSS parser (colors, margins, borders, radiuses)"]
+        LuaSDK["Lua SDK: Event hooks (window::minimized), animation curves"]
+    end
+
+    subgraph Kernel ["Dunit Kernel"]
+        FB["Linear Framebuffer & PS/2 Input Devices"]
+    end
+
+    Clients -->|"Damage regions & configure events (/tmp/dwm.sock)"| DWM
+    DWM -->|"Framebuffer blit & event polling"| Kernel
 ```
 
 ### Key Capabilities
@@ -193,3 +193,4 @@ DWM exposes an IPC control endpoint at `/tmp/dwm.sock`. External utilities and C
 * Querying active windows and geometry.
 * Toggling workspaces programmatically.
 * Reloading configuration and DSS stylesheets on the fly (`dwm-msg reload`).
+

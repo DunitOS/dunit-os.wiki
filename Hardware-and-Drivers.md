@@ -8,26 +8,27 @@ This article describes the driver architecture and device support in **Dunit OS 
 
 Dunit OS combines low-level hardware routines in the Hardware Abstraction Layer (HAL) with modular drivers implemented in Rust:
 
-```text
-+-------------------------------------------------------------------------+
-|                        Userspace / System Servers                       |
-|               DWM v2 Compositor · gui_server · VFS Server               |
-+------------------------------------+------------------------------------+
-                                     |
-                                     v (Kernel driver interfaces)
-+-------------------------------------------------------------------------+
-|                             Kernel Drivers                              |
-|   - PS/2 Keyboard & Mouse Translator                                    |
-|   - Framebuffer & Bochs VBE Display Driver                              |
-|   - AHCI (SATA) & VirtIO Block Storage Drivers                          |
-|   - Intel e1000 PCI Network Controller                                  |
-|   - Programmable Interval Timer (PIT) & Local APIC Timer                |
-+-------------------------------------------------------------------------+
-                                     |
-                                     v
-+-------------------------------------------------------------------------+
-|                  HAL Primitives (I/O Ports, MMIO, IDT)                  |
-+-------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph Userspace ["Userspace / System Servers"]
+        Servers["DWM v2 Compositor · gui_server · VFS Server"]
+    end
+
+    subgraph Drivers ["Kernel Drivers"]
+        direction TB
+        Input["PS/2 Keyboard & Mouse Translator"]
+        Display["Framebuffer & Bochs VBE Display Driver"]
+        Storage["AHCI (SATA) & VirtIO Block Storage Drivers"]
+        Network["Intel e1000 PCI Network Controller"]
+        Timers["Programmable Interval Timer (PIT) & Local APIC Timer"]
+    end
+
+    subgraph HAL ["HAL Primitives"]
+        HALPrimitives["I/O Ports · MMIO Space · IDT Handlers"]
+    end
+
+    Userspace -->|"Kernel Driver Interfaces / Syscalls"| Drivers
+    Drivers --> HAL
 ```
 
 ---
@@ -101,3 +102,4 @@ Dunit OS includes hardware detection and MMIO mapping for Intel gigabit Ethernet
   * Scans PCI bus and maps the device's MMIO register block into kernel memory.
   * Reads the hardware MAC address from EEPROM (e.g. `52:54:00:12:34:56`).
   * Configures receive and transmit circular descriptor rings for packet processing.
+

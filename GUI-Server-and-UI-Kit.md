@@ -8,26 +8,26 @@ This article details the architecture of **`gui_server`** and the native compone
 
 `gui_server` is the system service responsible for window management, surface transport, event dispatching, and high-level widget rendering:
 
-```text
-+-------------------------------------------------------------------------+
-|                              Applications                               |
-|        Files · System Monitor · Settings · Calculator · Demo            |
-+------------------------------------+------------------------------------+
-                                     |
-                                     v (Synchronous IPC / Shared Memory)
-+-------------------------------------------------------------------------+
-|                               gui_server                                |
-|  - Window Registry: Tracking window bounds, titles, active/minimized    |
-|  - Event Dispatcher: Routing keyboard, mouse, and focus events          |
-|  - Component Engine: Declarative widget tree (Button, Text, Grid, etc.) |
-|  - Font Engine: TrueType rasterization & glyph caching                  |
-|  - Theme Engine: Palette colors, paddings, shadows, and borders         |
-+-------------------------------------------------------------------------+
-                                     |
-                                     v
-+-------------------------------------------------------------------------+
-|                       DWM v2 Compositor / Kernel                        |
-+-------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph Apps ["Applications"]
+        ClientApps["Files · System Monitor · Settings · Calculator · Demo"]
+    end
+
+    subgraph GUIServer ["gui_server"]
+        WinRegistry["Window Registry: Tracking window bounds, titles, active/minimized"]
+        EventDisp["Event Dispatcher: Routing keyboard, mouse, and focus events"]
+        CompEngine["Component Engine: Declarative widget tree (Button, Text, Grid, etc.)"]
+        FontEngine["Font Engine: TrueType rasterization & glyph caching"]
+        ThemeEngine["Theme Engine: Palette colors, paddings, shadows, and borders"]
+    end
+
+    subgraph Compositor ["DWM v2 Compositor / Kernel"]
+        TargetSurface["Desktop Surface & Event Streams"]
+    end
+
+    Apps -->|"Synchronous IPC / Shared Memory"| GUIServer
+    GUIServer --> Compositor
 ```
 
 ---
@@ -89,3 +89,4 @@ The system UI employs the **Green Tea** design language, characterized by low ey
 3. **Keyboard Focus & Tab Order**: Pressing `Tab` / `Shift+Tab` advances focus linearly through focusable controls (`Button`, `Input`, `Checkbox`, etc.).
 4. **Drag & Drop (DnD)**: `gui_server` tracks mouse drag thresholds and manages drag payloads between different application windows using MIME type negotiation.
 5. **Native File Dialog**: Applications can invoke the system file picker (`dunit_ui_file_dialog`) to allow users to select or save files with full VFS access permissions.
+

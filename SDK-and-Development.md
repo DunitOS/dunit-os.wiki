@@ -219,3 +219,4 @@ To integrate an application into the Dunit OS desktop environment:
    entries = ["sec_sys", "gui_terminal", "sec_games", "doom", "sec_soft", "my_app"]
    ```
 4. **Deploy Assets**: Store application assets and icons in `/system/share/<name>/` and `/assets/icons/apps/`.
+
