@@ -1,254 +1,83 @@
-# Dunit OS Green Tea
+# Welcome to the Dunit OS Wiki
 
-**Dunit OS Green Tea** is an experimental x86_64 operating system built as a practical playground for low-level OS development. The project combines a Rust `no_std` kernel, a C/NASM hardware layer, Limine boot flow, a growing userspace runtime, and a custom graphical shell.
+**Dunit OS** (codename **Green Tea**) is an experimental, modern 64-bit operating system designed as an honest, practical, and highly capable platform for low-level systems programming and lightweight desktop computing. The project pairs an x86_64 `no_std` Rust kernel with a minimal C/NASM Hardware Abstraction Layer (HAL), Limine boot protocol, POSIX-aligned userspace ABI, musl libc integration, a compositing window manager (DWM v2), and a native component-based graphical user interface toolkit.
 
-The goal of Dunit is not just to show a boot screen. The system is being developed as a real foundation for a small desktop OS: memory management, VFS, userspace ELF execution, process records, syscalls, terminal mode, GUI mode, and honest runtime semantics.
-
----
-
-## Project Identity
-
-The current system identity is **Green Tea**.
-
-Green Tea is the visual and technical direction of Dunit OS: dark surfaces, calm green accents, clean UI, and a lightweight desktop environment. The interface is designed to feel like Dunit's own shell rather than a clone of another OS.
-
-The Green Tea direction focuses on:
-
-- fast boot and simple debugging;
-- readable terminal-first workflows;
-- a modern GUI foundation;
-- honest subsystem state instead of fake success;
-- a process model that can grow into real cooperative multitasking.
+Unlike monolithic systems or academic toy kernels, Dunit OS is built around **honest subsystems** and **observable execution**: components do not fake success, errors propagate truthfully, and every architectural milestone is validated against automated test harnesses in QEMU.
 
 ---
 
-## Current Architecture
+## Navigation Portals
 
-Dunit is organized into clear layers:
+The documentation is organized into clear functional portals modeled after the ArchWiki structure:
+
+### 1. System Architecture & Internals
+* **[Architecture](Architecture)** — Complete system layering, Limine boot handoff, C/NASM HAL, Rust `no_std` microkernel, memory management (PMM, VMM, Kernel Heap), preemptive scheduler, threading model, and Inter-Process Communication (IPC).
+* **[Kernel & Syscalls](Kernel-and-Syscalls)** — The x86_64 `syscall` calling convention, full catalog of syscalls (0 through 40), error code definitions (`errno`), memory protection, and process control.
+* **[Hardware & Drivers](Hardware-and-Drivers)** — CPU setup, interrupt controllers (PIC/IOAPIC, IDT), 8042 PS/2 keyboard and mouse, Bochs VBE and VGA display adapters, AHCI/SATA storage, and Intel e1000 PCI network interface detection.
+* **[Storage & Filesystems](Storage-and-Filesystems)** — Virtual File System (VFS) architecture, standard file descriptors, in-memory MemFS root, Initrd packaging, and persistent DunitFS v2 on-disk filesystem.
+
+### 2. User Environment & Desktop
+* **[DWM Window Manager](DWM-Window-Manager)** — DWM v2 userspace compositor, declarative multi-panel layout configuration (`schema_version = 2`), widget architecture, Dunit Style Sheets (DSS), Lua animation & event scripting engine, and UNIX domain socket IPC.
+* **[GUI Server & UI Kit](GUI-Server-and-UI-Kit)** — System UI server (`gui_server`), component tree architecture, built-in widgets (buttons, textboxes, lists, trees, sliders), theming engine, drag-and-drop, and window management protocols.
+
+### 3. Development & Porting
+* **[SDK & Development](SDK-and-Development)** — Native Rust application development using `cargo-dunit`, project manifests (`dunit.toml`), C application development with `dunit-cc` and musl libc, and the `<dunit/ui.h>` component SDK.
+* **[Porting Applications](Porting-Applications)** — Practical guidelines and lessons learned from porting complex C/Rust software: Doom, Quake, Minecraft C Edition, Game Boy (gnuboy), GrafX2, Lite XL, Video Player, and FastTracker/ProTracker audio player.
+* **[Installation & Building](Installation-and-Building)** — Host prerequisites, building bootable ISO images (`make iso`, `build_iso.sh`, `build_bundle_iso.sh`), QEMU virtual machine parameters, disk installation, and automated test runners.
+
+### 4. Maintenance & Support
+* **[Troubleshooting](Troubleshooting)** — Diagnosing kernel panics, decoding page faults (`CR2`), analyzing serial console logs, resolving memory exhaustion in 64-bit ports, handling mouse input edge cases, and debugging SDK link errors.
+
+---
+
+## The Dunit Way
+
+The design and evolution of Dunit OS adhere to four fundamental principles:
+
+1. **Honest Subsystems**: Subsystems report their real state. If a feature or syscall is unimplemented, it returns `ENOSYS`, `EAGAIN`, or `EOPNOTSUPP` rather than pretending to succeed.
+2. **Strict Layering**: Clear boundaries separate bootloader (Limine), hardware abstraction (C/NASM HAL), microkernel (Rust `no_std`), system services (`gui_server`, `vfs`, `devfs`), and userspace applications.
+3. **Deterministic Verification**: Every milestone and bugfix is proven through observable serial logs and automated test harnesses (`tools/qemu_test.py`, `boot_markers.json`).
+4. **Lean & Purposeful Runtime**: Zero unnecessary abstractions. Userspace binaries are statically linked ELF executables using tailored runtimes (`libdunit`, `dunit-musl`).
+
+---
+
+## Architectural Snapshot
 
 ```text
-Userspace Rust ELF apps
-        |
-        v
-libdunit syscall wrappers
-        |
-        v
-Rust kernel: process table, VFS, ELF, memory, terminal, GUI loop
-        |
-        v
-C/NASM HAL: boot handoff, GDT, IDT, interrupts, syscall entry
-        |
-        v
-Limine bootloader
-```
-
-### Bootloader
-
-Dunit uses **Limine**. Limine provides boot protocol services, framebuffer information, memory map data, and hands control to the kernel.
-
-### HAL
-
-The hardware abstraction layer lives in `hal/` and is written in C and NASM. It is responsible for early low-level CPU setup and hardware entry points:
-
-- GDT setup;
-- IDT setup;
-- interrupt handling;
-- exception path;
-- syscall entry;
-- context-switching stubs for future scheduler work.
-
-### Kernel
-
-The kernel lives in `kernel/src/` and is written in Rust without the standard library. It contains:
-
-- physical memory management;
-- virtual memory management;
-- heap allocation;
-- VFS and MemFS;
-- initrd extraction;
-- process table;
-- scheduler foundation;
-- ELF loading;
-- terminal mode;
-- built-in GUI shell.
-
-### Userspace
-
-Userspace apps live in `userspace/system_apps/`. They are built as standalone Rust ELF binaries and use `libdunit` for syscall wrappers and basic runtime utilities.
-
-Current examples include filesystem tests, argument ABI tests, scheduler tests, image/BMP utilities, and demo ELF applications.
-
----
-
-## What Works Now
-
-| Subsystem | Status |
-| --- | --- |
-| Boot | Limine boot works with terminal and GUI entries. |
-| Framebuffer | Kernel receives framebuffer data and renders directly. |
-| Memory | PMM, VMM, heap, and AddressSpace foundation exist. |
-| VFS | VFS and MemFS work as the current root filesystem foundation. |
-| Initrd | Built apps and assets are extracted into the in-memory filesystem. |
-| Userspace ELF | Runtime ELF execution works with argv/env ABI. |
-| Stdout/stderr | Userspace output is wired into kernel-side terminal/log handling. |
-| Fault recovery | Recoverable user faults are handled without killing the whole OS. |
-| Processes | Process table, parent/child foundation, spawn/wait foundation, and states exist. |
-| Scheduler | Cooperative scheduler foundation exists; real context switching is still future work. |
-| GUI | Green Tea GUI shell renders wallpaper, windows, dock, widgets, cursor, and back buffer. |
-
----
-
-## Process Model Direction
-
-Dunit is moving away from a single active exec model toward a real process table. The intended model is:
-
-- each PID refers to a real process record;
-- process records own their address space and execution state;
-- parent/child relationships are explicit;
-- `spawn` creates a real process record;
-- `wait` returns honest status only for real child records;
-- not-started or prepared processes do not fake `Exited(0)`.
-
-The project intentionally avoids fake success. If a subsystem is not implemented yet, it should report a truthful state such as `Prepared`, `NotStarted`, `EAGAIN`, `ENOSYS`, or `EOPNOTSUPP`.
-
----
-
-## Syscall ABI
-
-Dunit uses the x86_64 `syscall` instruction.
-
-Register convention:
-
-| Purpose | Register |
-| --- | --- |
-| Syscall number | `RAX` |
-| Argument 1 | `RDI` |
-| Argument 2 | `RSI` |
-| Argument 3 | `RDX` |
-| Argument 4 | `R10` |
-| Argument 5 | `R8` |
-| Argument 6 | `R9` |
-| Return value | `RAX` |
-
-Negative return values represent errors.
-
-Implemented or foundation-level syscall areas include:
-
-- process exit;
-- file read/write/open/close;
-- framebuffer access;
-- keyboard and mouse input;
-- process spawn/wait/getpid/kill;
-- sleep;
-- getcwd/chdir;
-- cooperative yield.
-
----
-
-## GUI Mode
-
-The current GUI is still kernel-side, but it is no longer just a static mockup. It includes:
-
-- Green Tea wallpaper;
-- dark theme;
-- rounded windows;
-- top panel;
-- centered dock;
-- three real dock icons;
-- black icon backing;
-- clickable widgets;
-- brightness control foundation;
-- mouse cursor drawing;
-- back buffer;
-- dirty cursor redraw.
-
-The long-term direction is to move GUI services toward userspace processes and keep the kernel responsible for primitives, isolation, and scheduling.
-
----
-
-## Building and Running
-
-Required tools:
-
-- `gcc`
-- `nasm`
-- `make`
-- `xorriso`
-- `ld.lld`
-- Rust nightly with `rust-src`
-- `qemu-system-x86_64`
-
-Build the normal ISO:
-
-```bash
-git clone https://github.com/susopki/dunit-os.git
-cd dunit-os
-make iso
-```
-
-Run with QEMU and boot selection:
-
-```bash
-qemu-system-x86_64 -boot d,menu=on -cdrom build/microkernel.iso -m 512M \
-  -serial stdio -display sdl,grab-mod=lctrl-lalt,show-cursor=off
-```
-
-Automated testing is done through `build_and_run_multipass.py`, which builds the image, starts QEMU, captures serial logs, stops the VM automatically, and reports the result.
-
----
-
-## Useful Terminal Commands
-
-Inside Dunit terminal mode:
-
-```text
-help
-ps
-pwd
-ls /app
-exec path_test
-exec args_test one two
-exec fs_test
-exec elf_demo
-exec scheduler_test
++--------------------------------------------------------------------------+
+|                        Userspace Applications                            |
+|  Doom · Quake · Minecraft C Edition · GrafX2 · Lite XL · Tracker · Calc  |
++------------------------------------+-------------------------------------+
+|         Rust Native Apps           |           C / C++ Apps              |
+|        (libdunit + dunit)          |       (dunit-musl + dunit-cc)       |
++------------------------------------+-------------------------------------+
+|                  Desktop Environment & System Services                   |
+|       DWM v2 Compositor (DSS/Lua) · gui_server · VFS · Initrd · DevFS    |
++--------------------------------------------------------------------------+
+|                         Dunit System Call ABI                            |
+|             x86_64 `syscall` instruction · Syscalls 0..40                |
++--------------------------------------------------------------------------+
+|                    Dunit OS Kernel (Rust `no_std`)                       |
+|   PMM · VMM (PML4) · Heap · Preemptive Scheduler (SSE/FPU) · IPC Queues  |
++--------------------------------------------------------------------------+
+|                   Hardware Abstraction Layer (HAL)                       |
+|        GDT · IDT · Interrupt Handlers · Syscall Stubs · PS/2 · AHCI      |
++--------------------------------------------------------------------------+
+|                        Bootloader (Limine v5)                            |
+|      BIOS / UEFI Handoff · Higher-Half Direct Map (HHDM) · Framebuffer   |
++--------------------------------------------------------------------------+
 ```
 
 ---
 
-## Roadmap
+## Quick Reference
 
-### Near-term
-
-The next major target is real runnable child process preparation and cooperative switch readiness:
-
-- process records fully owned by the process table;
-- scheduler queue validation;
-- real CPU context ownership;
-- prepared processes becoming ready only when correctly initialized;
-- `yield` selecting a candidate without pretending a switch happened before save/restore exists.
-
-### Mid-term
-
-- stronger userspace stdin support;
-- more complete terminal runtime;
-- GUI services outside the kernel;
-- better window management;
-- richer libdunit helpers;
-- persistent filesystem foundation.
-
-### Long-term
-
-- disk-backed filesystem;
-- networking;
-- ACPI;
-- SMP;
-- userspace desktop services;
-- a real lightweight Dunit desktop environment.
-
----
-
-## Philosophy
-
-Dunit favors honest engineering over fake demos. A missing feature should be represented as missing. A process that has not run should not report success. A scheduler that cannot switch yet should not pretend to multitask.
-
-That constraint makes the system slower to fake, but easier to grow into something real.
+| Resource | Description | Path / Command |
+| --- | --- | --- |
+| **Source Repository** | Main system repository | `https://github.com/DunitOS/dunit-os` |
+| **Wiki Repository** | GitHub Wiki repository | `https://github.com/DunitOS/dunit-os.wiki` |
+| **Build ISO** | Build bootable hybrid ISO | `make iso` or `./build_iso.sh` |
+| **QEMU Launch** | Run image in QEMU with serial output | `qemu-system-x86_64 -cdrom build/dunit.iso -m 1024M -serial stdio` |
+| **Rust SDK** | Create new native application | `cargo dunit new my_app --kind gui` |
+| **C Compiler** | Static C compiler wrapper | `/path/to/dunit-sysroot/bin/dunit-cc -O2 main.c -o app` |
+| **DWM Config** | Main desktop configuration | `/system/share/dwm/default.toml` |
